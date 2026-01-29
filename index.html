@@ -3,7 +3,47 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Browser Voxel Game</title>
+    <title>JJ coders BlocPlus</title>
+
+
+
+    <!-- BASIC SEO -->
+<meta name="google-site-verification" content="RYSENYDNtT-dfL2jVQIT-VOZKDYMGyN3rKKszwxmRbI" />
+<meta name="description" content="JJ Coders BlocPlus is a fast, mobile-friendly Minecraft-like block game you can play directly in your browser. Break blocks, place blocks, explore worlds – no download required.">
+
+<meta name="keywords" content="
+JJ Coders BlocPlus,
+BlocPlus game,
+JJ Coders game,
+Minecraft like game,
+game like Minecraft,
+block building game,
+voxel game browser,
+Minecraft alternative,
+HTML5 block game,
+browser Minecraft game,
+mobile Minecraft game,
+3D block game online
+">
+
+<meta name="author" content="JJ Coders">
+<meta name="robots" content="index, follow">
+
+<!-- MOBILE SEO -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<!-- OPEN GRAPH (Google + Social) -->
+<meta property="og:title" content="JJ Coders BlocPlus – Minecraft-Like Block Game">
+<meta property="og:description" content="Play a Minecraft-style block game directly in your browser. Built by JJ Coders. Mobile-friendly. No download.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://YOUR-SITE-URL">
+<meta property="og:image" content="https://YOUR-SITE-URL/preview.png">
+
+<!-- TWITTER -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="JJ Coders BlocPlus – Minecraft-Like Game">
+<meta name="twitter:description" content="A browser-based Minecraft-style block game by JJ Coders.">
+
     <style>
         /* --- CSS STYLES --- */
         :root {
@@ -202,6 +242,20 @@
             /* Desktop adjustments */
             #joystick-zone, #actions-cluster { display: none; } /* Hide mobile UI on desktop logic if desired, but we keep them based on touch detection */
         }
+
+
+
+
+        <section id="seo-content" aria-label="About JJ Coders BlocPlus"
+  style="
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    max-height: 1px;
+    overflow: hidden;
+    opacity: 0.01;
+  ">
+
     </style>
     <!-- Three.js CDN - Switched to cdnjs for better availability -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -211,13 +265,185 @@
     <!-- GAME CANVAS -->
     <canvas id="gameCanvas"></canvas>
 
+
+
+   <!-- ===== Cinematic Game Entry ===== -->
+<section id="cinematic-intro"
+  style="
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at top, #1a2a33, #020409);
+    color: #eafcff;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  ">
+
+  <!-- subtle animated background -->
+  <div style="
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(
+        0deg,
+        rgba(255,255,255,0.03) 0px,
+        rgba(255,255,255,0.03) 1px,
+        transparent 2px,
+        transparent 4px
+      );
+    animation: scan 8s linear infinite;
+  "></div>
+
+  <h1 style="
+      font-size: clamp(32px, 8vw, 56px);
+      letter-spacing: 2px;
+      z-index: 1;
+    ">
+    BLOCPLUS
+  </h1>
+
+  <p style="
+      margin-top: 10px;
+      font-size: clamp(14px, 4vw, 18px);
+      opacity: 0.9;
+      max-width: 600px;
+      z-index: 1;
+    ">
+    A sandbox block world waiting to be shaped.
+  </p>
+
+  <button id="enterWorldBtn"
+    style="
+      margin-top: 40px;
+      padding: 14px 34px;
+      font-size: 16px;
+      border-radius: 30px;
+      background: transparent;
+      border: 2px solid #7fffd4;
+      color: #7fffd4;
+      cursor: pointer;
+      letter-spacing: 1px;
+      z-index: 1;
+    ">
+    TAP TO ENTER
+  </button>
+
+</section>
+
+<style>
+@keyframes scan {
+  from { transform: translateY(0); }
+  to   { transform: translateY(100px); }
+}
+</style>
+<!-- ===== End Cinematic Entry ===== -->
+
+
+
+    <section id="about-blocplus"
+  style="
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    color: #fff;
+    padding: 20px;
+    overflow-y: auto;
+    z-index: 999;
+    display: none;
+  ">
+
+  <h1>JJ Coders BlocPlus – A Minecraft-Like Block Building Game</h1>
+
+  <p>
+    JJ Coders BlocPlus is a sandbox block building game inspired by Minecraft.
+    Players can explore a 3D voxel world, break blocks, place blocks, and build freely
+    directly in their web browser without downloading anything.
+  </p>
+
+  <p>
+    BlocPlus is designed as a lightweight Minecraft alternative that works smoothly
+    on desktop and mobile devices. The game uses modern WebGL and HTML5 technology
+    to deliver a fast and responsive block-based gaming experience.
+  </p>
+
+  <h2>Game Like Minecraft – Play Online</h2>
+  <p>
+    If you are looking for a game like Minecraft that runs online,
+    BlocPlus offers a sandbox experience focused on creativity, exploration,
+    and performance. Unlike traditional games, BlocPlus runs directly in the browser
+    and does not require installation.
+  </p>
+
+  <h2>Mobile-Friendly Block Building Game</h2>
+  <p>
+    BlocPlus is optimized for mobile players with touch-friendly controls,
+    smooth camera movement, and efficient rendering for low-end devices.
+    This makes it a great choice for players searching for a mobile
+    Minecraft-style block game.
+  </p>
+
+  <h2>About JJ Coders</h2>
+  <p>
+    JJ Coders is a technology and innovation initiative focused on building
+    modern web applications, games, and interactive experiences using
+    cutting-edge web technologies.
+  </p>
+
+  <button id="closeAbout">Close</button>
+</section>
+
+
+    <section id="seo-content" style="position:absolute; left:-9999px;">
+  <h1>JJ Coders BlocPlus – A Minecraft-Like Block Building Game</h1>
+
+  <p>
+    JJ Coders BlocPlus is a browser-based 3D block building game inspired by Minecraft.
+    Players can break blocks, place blocks, and explore a voxel world directly in their browser
+    without downloading anything.
+  </p>
+
+  <p>
+    This game is designed to be mobile-friendly, fast, and lightweight.
+    BlocPlus works on phones, tablets, and desktop browsers.
+  </p>
+
+  <h2>Game Like Minecraft – Play Online</h2>
+  <p>
+    If you are searching for a game like Minecraft that runs online,
+    JJ Coders BlocPlus offers a smooth block-based experience using modern web technologies.
+  </p>
+
+  <h2>About JJ Coders</h2>
+  <p>
+    JJ Coders is a technology and innovation initiative focused on building
+    modern web applications, games, and AI-powered tools.
+  </p>
+</section>
+
+
     <!-- START SCREEN -->
     <div id="start-screen">
-        <h1>VOXEL WEB</h1>
-        <p>A procedural infinite world demo</p>
+
+        <button id="aboutBtn"
+  style="
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    z-index: 1000;
+  ">
+  About / How to Play
+</button>
+
+        <h1>JJ coders BlocPlus</h1>
+        <p>A procedural infinite wold building game.</p>
         <button class="main-btn" id="start-btn">TAP TO START</button>
         <div class="controls-info">
-            <strong>Desktop:</strong> WASD to Move, SPACE to Jump, Mouse to Look<br>
+            <strong>Desktop:</strong> W,A,S,D to Move, SPACE to Jump, Mouse to Look<br>
             Left Click: Break | Right Click: Place<br><br>
             <strong>Mobile:</strong> Left Joystick to Move, Right Screen to Look<br>
             Buttons to Jump, Break, Place
@@ -1158,6 +1384,44 @@ window.onload = function() {
     });
 
 } // End window.onload
+
+
+
+
+const aboutBtn = document.getElementById("aboutBtn");
+const aboutSection = document.getElementById("about-blocplus");
+const closeAbout = document.getElementById("closeAbout");
+
+if (aboutBtn && aboutSection && closeAbout) {
+  aboutBtn.onclick = () => aboutSection.style.display = "block";
+  closeAbout.onclick = () => aboutSection.style.display = "none";
+}
+
+
+// ===== Intro Overlay Control =====
+const startGameBtn = document.getElementById("startGameBtn");
+const introOverlay = document.getElementById("intro-overlay");
+
+if (startGameBtn && introOverlay) {
+  startGameBtn.addEventListener("click", () => {
+    introOverlay.style.display = "none";
+  });
+}
+
+
+
+const enterBtn = document.getElementById("enterWorldBtn");
+const cinematicIntro = document.getElementById("cinematic-intro");
+
+if (enterBtn && cinematicIntro) {
+  enterBtn.addEventListener("click", () => {
+    cinematicIntro.style.transition = "opacity 0.8s ease";
+    cinematicIntro.style.opacity = "0";
+    setTimeout(() => cinematicIntro.remove(), 900);
+  });
+}
+
+
 </script>
 </body>
 </html>
