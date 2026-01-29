@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Browser Voxel Game</title>
+    <style>
+        /* --- CSS STYLES --- */
+        :root {
+            --ui-color: rgba(255, 255, 255, 0.4);
+            --ui-active: rgba(255, 255, 255, 0.7);
+        }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #87CEEB; /* Sky blue fallback */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none; /* Prevent browser zooming/scrolling */
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        
+        /* UI LAYERS */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none; /* Let touches pass through to specific elements */
+            display: none; /* Hidden until started */
+        }
+
+        /* CROSSHAIR */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 16px;
+            height: 16px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+        }
+        #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+        #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
+
+        /* DEBUG OVERLAY */
+        #debug-stats {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: lime;
+            text-shadow: 1px 1px 0 #000;
+            font-size: 12px;
+            font-family: monospace;
+            background: rgba(0,0,0,0.5);
+            padding: 4px;
+            border-radius: 4px;
+            pointer-events: auto;
+        }
+
+        /* MOBILE CONTROLS */
+        .touch-control {
+            pointer-events: auto;
+            position: absolute;
+            backdrop-filter: blur(2px);
+        }
+
+        /* JOYSTICK AREA */
+        #joystick-zone {
+            bottom: 40px;
+            left: 40px;
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.1);
+            border: 2px solid var(--ui-color);
+        }
+        #joystick-knob {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--ui-active);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+        }
+
+        /* RIGHT SIDE LOOK ZONE (Invisible but active) */
+        #look-zone {
+            top: 0;
+            right: 0;
+            width: 50%;
+            height: 100%;
+            /* background: rgba(255,0,0,0.1); Debug tint */ 
+        }
+
+        /* ACTION BUTTONS */
+        #actions-cluster {
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: flex-end;
+        }
+        .action-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 20px;
+            background: var(--ui-color);
+            border: 2px solid rgba(255,255,255,0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            text-transform: uppercase;
+            touch-action: manipulation;
+            user-select: none;
+            transition: transform 0.1s, background 0.1s;
+        }
+        .action-btn:active {
+            transform: scale(0.95);
+            background: var(--ui-active);
+        }
+        #btn-jump { width: 80px; height: 80px; background: rgba(100, 200, 100, 0.4); }
+        #btn-place { background: rgba(100, 100, 200, 0.4); }
+        #btn-break { background: rgba(200, 100, 100, 0.4); }
+
+        /* OVERLAYS */
+        #start-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 100;
+        }
+        .main-btn {
+            padding: 15px 40px;
+            font-size: 24px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        .controls-info {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 14px;
+            color: #ccc;
+            max-width: 600px;
+            line-height: 1.6;
+        }
+
+        /* BLOCK SELECTION UI */
+        #block-selector {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.5);
+            padding: 5px;
+            border-radius: 8px;
+            display: flex;
+            gap: 5px;
+            pointer-events: auto;
+        }
+        .block-option {
+            width: 30px;
+            height: 30px;
+            border: 2px solid transparent;
+            cursor: pointer;
+        }
+        .block-option.selected { border-color: yellow; }
+
+        @media (min-width: 768px) {
+            /* Desktop adjustments */
+            #joystick-zone, #actions-cluster { display: none; } /* Hide mobile UI on desktop logic if desired, but we keep them based on touch detection */
+        }
+    </style>
+    <!-- Three.js CDN - Switched to cdnjs for better availability -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <!-- GAME CANVAS -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- START SCREEN -->
+    <div id="start-screen">
+        <h1>VOXEL WEB</h1>
+        <p>A procedural infinite world demo</p>
+        <button class="main-btn" id="start-btn">TAP TO START</button>
+        <div class="controls-info">
+            <strong>Desktop:</strong> WASD to Move, SPACE to Jump, Mouse to Look<br>
+            Left Click: Break | Right Click: Place<br><br>
+            <strong>Mobile:</strong> Left Joystick to Move, Right Screen to Look<br>
+            Buttons to Jump, Break, Place
+        </div>
+    </div>
+
+    <!-- IN-GAME UI -->
+    <div id="ui-layer">
+        <div id="crosshair"></div>
+        
+        <div id="debug-stats">
+            FPS: <span id="fps-counter">0</span><br>
+            Chunks: <span id="chunk-counter">0</span><br>
+            Pos: <span id="pos-counter">0,0,0</span>
+        </div>
+
+        <!-- Mobile Controls -->
+        <div id="joystick-zone" class="touch-control">
+            <div id="joystick-knob"></div>
+        </div>
+        
+        <div id="look-zone" class="touch-control"></div>
+
+        <div id="actions-cluster" class="touch-control">
+            <div id="btn-jump" class="action-btn">JUMP</div>
+            <div id="btn-place" class="action-btn">PLACE</div>
+            <div id="btn-break" class="action-btn">BREAK</div>
+        </div>
+
+        <!-- Block Hotbar (Visual only for now) -->
+        <div id="block-selector">
+            <div class="block-option" style="background:grey;" data-id="1"></div> <!-- Stone -->
+            <div class="block-option" style="background:green;" data-id="2"></div> <!-- Grass -->
+            <div class="block-option" style="background:#8B4513;" data-id="3"></div> <!-- Dirt -->
+        </div>
+    </div>
+
+<script>
+// Wait for window load to ensure THREE is available
+window.onload = function() {
+    
+    // Safety check for THREE
+    if (typeof THREE === 'undefined') {
+        const errorMsg = document.createElement('div');
+        errorMsg.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); color:red; background:white; padding:20px; font-family:sans-serif; text-align:center;';
+        errorMsg.innerHTML = '<strong>Error:</strong> Three.js library failed to load.<br>Please check your internet connection.';
+        document.body.appendChild(errorMsg);
+        document.getElementById('start-screen').style.display = 'none';
+        return;
+    }
+
+    // ==========================================
+    // CONFIGURATION & CONSTANTS
+    // ==========================================
+    const CONFIG = {
+        CHUNK_SIZE: 16,
+        CHUNK_HEIGHT: 32, // Limit height for Phase 1 simplicity
+        RENDER_DISTANCE: 4, // Radius in chunks
+        FOV: 75,
+        GRAVITY: 25.0,
+        JUMP_FORCE: 9.0,
+        MOVE_SPEED: 6.0,
+        PLAYER_HEIGHT: 1.8,
+        PLAYER_RADIUS: 0.3,
+        BLOCK_SCALE: 1,
+        REACH_DISTANCE: 6,
+        TEXTURE_SIZE: 64 // Atlas size
+    };
+
+    // Block IDs: 0=Air, 1=Stone, 2=Grass, 3=Dirt
+    const BLOCKS = {
+        AIR: 0,
+        STONE: 1,
+        GRASS: 2,
+        DIRT: 3
+    };
+
+    // ==========================================
+    // UTILITIES
+    // ==========================================
+    // Simple pseudo-random noise (Not Perlin, just value noise for size)
+    const SimpleNoise = (function() {
+        const seed = Math.random() * 10000;
+        
+        function fract(x) { return x - Math.floor(x); }
+        function hash(x, z) {
+            return fract(Math.sin(x * 12.9898 + z * 78.233 + seed) * 43758.5453);
+        }
+        function lerp(a, b, t) { return a + t * (b - a); }
+        
+        return {
+            get: function(x, z) {
+                let fx = Math.floor(x);
+                let fz = Math.floor(z);
+                let cx = fract(x);
+                let cz = fract(z);
+                
+                // Smoothstep
+                let u = cx * cx * (3 - 2 * cx);
+                let v = cz * cz * (3 - 2 * cz);
+                
+                let h00 = hash(fx, fz);
+                let h10 = hash(fx + 1, fz);
+                let h01 = hash(fx, fz + 1);
+                let h11 = hash(fx + 1, fz + 1);
+                
+                return lerp(lerp(h00, h10, u), lerp(h01, h11, u), v);
+            }
+        };
+    })();
+
+    // Texture Atlas Generator
+    function createTextureAtlas() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        
+        // Helper to draw noise rect
+        function drawTile(x, y, colorBase, noiseIntensity) {
+            ctx.fillStyle = colorBase;
+            ctx.fillRect(x, y, 32, 32);
+            for(let i=0; i<150; i++) {
+                ctx.fillStyle = `rgba(0,0,0,${Math.random()*noiseIntensity})`;
+                ctx.fillRect(x + Math.random()*32, y + Math.random()*32, 2, 2);
+                ctx.fillStyle = `rgba(255,255,255,${Math.random()*(noiseIntensity/2)})`;
+                ctx.fillRect(x + Math.random()*32, y + Math.random()*32, 1, 1);
+            }
+        }
+
+        // 0,0: Stone (Gray)
+        drawTile(0, 0, '#7a7a7a', 0.2);
+        // 32,0: Dirt (Brown)
+        drawTile(32, 0, '#5d4037', 0.2);
+        // 0,32: Grass Top (Green)
+        drawTile(0, 32, '#4caf50', 0.15);
+        // 32,32: Grass Side (Dirt + Green Top)
+        drawTile(32, 32, '#5d4037', 0.2);
+        ctx.fillStyle = '#4caf50';
+        ctx.fillRect(32, 32, 32, 10); // Grass lip
+        
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        return tex;
+    }
+
+    // ==========================================
+    // GAME ENGINE CLASSES
+    // ==========================================
+
+    class VoxelWorld {
+        constructor(scene) {
+            this.chunks = new Map();
+            this.scene = scene;
+            this.texture = createTextureAtlas();
+            this.material = new THREE.MeshLambertMaterial({
+                map: this.texture,
+                side: THREE.DoubleSide,
+                vertexColors: false
+            });
+            this.recycleBin = []; // Store old geometries to reduce GC
+        }
+
+        getChunkKey(cx, cz) {
+            return `${cx},${cz}`;
+        }
+
+        getVoxel(x, y, z) {
+            if (y < 0 || y >= CONFIG.CHUNK_HEIGHT) return 0;
+            
+            const cx = Math.floor(x / CONFIG.CHUNK_SIZE);
+            const cz = Math.floor(z / CONFIG.CHUNK_SIZE);
+            const lx = ((x % CONFIG.CHUNK_SIZE) + CONFIG.CHUNK_SIZE) % CONFIG.CHUNK_SIZE;
+            const lz = ((z % CONFIG.CHUNK_SIZE) + CONFIG.CHUNK_SIZE) % CONFIG.CHUNK_SIZE;
+
+            const key = this.getChunkKey(cx, cz);
+            const chunk = this.chunks.get(key);
+            
+            if (chunk && chunk.data) {
+                return chunk.data[lx + lz * CONFIG.CHUNK_SIZE + y * CONFIG.CHUNK_SIZE * CONFIG.CHUNK_SIZE];
+            }
+            return 0; // Air if unloaded
+        }
+
+        setVoxel(x, y, z, v) {
+            if (y < 0 || y >= CONFIG.CHUNK_HEIGHT) return;
+            
+            const cx = Math.floor(x / CONFIG.CHUNK_SIZE);
+            const cz = Math.floor(z / CONFIG.CHUNK_SIZE);
+            const lx = ((x % CONFIG.CHUNK_SIZE) + CONFIG.CHUNK_SIZE) % CONFIG.CHUNK_SIZE;
+            const lz = ((z % CONFIG.CHUNK_SIZE) + CONFIG.CHUNK_SIZE) % CONFIG.CHUNK_SIZE;
+
+            const key = this.getChunkKey(cx, cz);
+            let chunk = this.chunks.get(key);
+
+            if (chunk) {
+                const idx = lx + lz * CONFIG.CHUNK_SIZE + y * CONFIG.CHUNK_SIZE * CONFIG.CHUNK_SIZE;
+                chunk.data[idx] = v;
+                chunk.dirty = true;
+                
+                // If on edge, mark neighbors dirty
+                if (lx === 0) this.markDirty(cx - 1, cz);
+                if (lx === CONFIG.CHUNK_SIZE - 1) this.markDirty(cx + 1, cz);
+                if (lz === 0) this.markDirty(cx, cz - 1);
+                if (lz === CONFIG.CHUNK_SIZE - 1) this.markDirty(cx, cz + 1);
+            }
+        }
+
+        markDirty(cx, cz) {
+            const key = this.getChunkKey(cx, cz);
+            const chunk = this.chunks.get(key);
+            if (chunk) chunk.dirty = true;
+        }
+
+        updateChunks(playerPos) {
+            const pCx = Math.floor(playerPos.x / CONFIG.CHUNK_SIZE);
+            const pCz = Math.floor(playerPos.z / CONFIG.CHUNK_SIZE);
+            const radius = CONFIG.RENDER_DISTANCE;
+
+            // 1. Identify chunks needed
+            const neededKeys = new Set();
+            for (let x = -radius; x <= radius; x++) {
+                for (let z = -radius; z <= radius; z++) {
+                    if (x*x + z*z > radius*radius) continue; // Circle crop
+                    neededKeys.add(this.getChunkKey(pCx + x, pCz + z));
+                }
+            }
+
+            // 2. Remove far chunks
+            for (const [key, chunk] of this.chunks) {
+                if (!neededKeys.has(key)) {
+                    if (chunk.mesh) {
+                        this.scene.remove(chunk.mesh);
+                        chunk.mesh.geometry.dispose();
+                    }
+                    this.chunks.delete(key);
+                }
+            }
+
+            // 3. Create/Gen new chunks
+            for (const key of neededKeys) {
+                if (!this.chunks.has(key)) {
+                    const [sx, sz] = key.split(',').map(Number);
+                    const chunk = {
+                        cx: sx, cz: sz,
+                        data: new Uint8Array(CONFIG.CHUNK_SIZE * CONFIG.CHUNK_SIZE * CONFIG.CHUNK_HEIGHT),
+                        dirty: true,
+                        mesh: null
+                    };
+                    this.generateTerrain(chunk);
+                    this.chunks.set(key, chunk);
+                }
+            }
+
+            // 4. Rebuild meshes for dirty chunks (Limit 1 per frame to prevent stutter)
+            let built = 0;
+            for (const [key, chunk] of this.chunks) {
+                if (chunk.dirty && built < 1) {
+                    this.buildChunkMesh(chunk);
+                    chunk.dirty = false;
+                    built++;
+                }
+            }
+        }
+
+        generateTerrain(chunk) {
+            const startX = chunk.cx * CONFIG.CHUNK_SIZE;
+            const startZ = chunk.cz * CONFIG.CHUNK_SIZE;
+            
+            for (let x = 0; x < CONFIG.CHUNK_SIZE; x++) {
+                for (let z = 0; z < CONFIG.CHUNK_SIZE; z++) {
+                    // Generate height 5-20
+                    const wx = startX + x;
+                    const wz = startZ + z;
+                    
+                    // Base terrain
+                    let n = SimpleNoise.get(wx * 0.05, wz * 0.05);
+                    let h = Math.floor(n * 10) + 5; 
+                    
+                    // Hills
+                    let n2 = SimpleNoise.get(wx * 0.01, wz * 0.01);
+                    h += Math.floor(n2 * 10);
+                    
+                    if (h >= CONFIG.CHUNK_HEIGHT) h = CONFIG.CHUNK_HEIGHT - 1;
+                    if (h < 1) h = 1;
+
+                    for (let y = 0; y < CONFIG.CHUNK_HEIGHT; y++) {
+                        let type = BLOCKS.AIR;
+                        if (y < h - 3) type = BLOCKS.STONE;
+                        else if (y < h) type = BLOCKS.DIRT;
+                        else if (y === h) type = BLOCKS.GRASS;
+                        
+                        const idx = x + z * CONFIG.CHUNK_SIZE + y * CONFIG.CHUNK_SIZE * CONFIG.CHUNK_SIZE;
+                        chunk.data[idx] = type;
+                    }
+                }
+            }
+        }
+
+        buildChunkMesh(chunk) {
+            // Discard old mesh
+            if (chunk.mesh) {
+                this.scene.remove(chunk.mesh);
+                chunk.mesh.geometry.dispose();
+                chunk.mesh = null;
+            }
+
+            const positions = [];
+            const normals = [];
+            const uvs = [];
+            const indices = []; // Not using indices for simplicity in flat shading gen
+            
+            const startX = chunk.cx * CONFIG.CHUNK_SIZE;
+            const startZ = chunk.cz * CONFIG.CHUNK_SIZE;
+
+            // Helpers for UV mapping based on Atlas (2x2 grid)
+            // 0:Stone, 1:Dirt, 2:GrassTop, 3:GrassSide
+            const uvMap = {
+                [BLOCKS.STONE]: { all: [0, 0.5, 0.5, 1.0] }, // Top-Left (inverted Y in UV space is 0.5-1.0)
+                                                        // Wait, ThreeJS UV (0,0) is bottom left. 
+                                                        // 64x64. Tile size 32. 0.5 normalized.
+                                                        // (0,0) is Bottom Left of texture.
+                                                        // Stone is Top Left at draw time (0,0 in canvas coords).
+                                                        // Canvas 0,0 is Top Left. Three UV 0,0 is Bottom Left.
+                                                        // Let's re-map logically.
+                                                        // Stone: drawn at 0,0 (Canvas Top Left) -> UV: (0, 0.5) to (0.5, 1.0)
+                [BLOCKS.STONE]: [0.0, 0.5, 0.5, 1.0], 
+                [BLOCKS.DIRT]:  [0.5, 0.5, 1.0, 1.0], // Top Right
+                [BLOCKS.GRASS]: {
+                    top: [0.0, 0.0, 0.5, 0.5],    // Bottom Left (Canvas 0,32)
+                    side: [0.5, 0.0, 1.0, 0.5],   // Bottom Right (Canvas 32,32)
+                    bottom: [0.5, 0.5, 1.0, 1.0]  // Dirt for bottom
+                }
+            };
+
+            const getUV = (type, face) => {
+                if (type === BLOCKS.GRASS) {
+                    if (face === 'top') return uvMap[type].top;
+                    if (face === 'bottom') return uvMap[type].bottom;
+                    return uvMap[type].side;
+                }
+                return uvMap[type];
+            };
+
+            for (let y = 0; y < CONFIG.CHUNK_HEIGHT; y++) {
+                for (let z = 0; z < CONFIG.CHUNK_SIZE; z++) {
+                    for (let x = 0; x < CONFIG.CHUNK_SIZE; x++) {
+                        const idx = x + z * CONFIG.CHUNK_SIZE + y * CONFIG.CHUNK_SIZE * CONFIG.CHUNK_SIZE;
+                        const type = chunk.data[idx];
+                        if (type === BLOCKS.AIR) continue;
+
+                        // World coords
+                        const wx = startX + x;
+                        const wz = startZ + z;
+
+                        // Check neighbors (Face Culling)
+                        // If neighbor is air (0), draw face
+                        
+                        // TOP (+Y)
+                        if (this.getVoxel(wx, y + 1, wz) === 0) {
+                            pushFace(positions, normals, uvs, wx, y, wz, 'top', type);
+                        }
+                        // BOTTOM (-Y)
+                        if (y > 0 && this.getVoxel(wx, y - 1, wz) === 0) {
+                            pushFace(positions, normals, uvs, wx, y, wz, 'bottom', type);
+                        }
+                        // FRONT (+Z)
+                        if (this.getVoxel(wx, y, wz + 1) === 0) {
+                            pushFace(positions, normals, uvs, wx, y, wz, 'front', type);
+                        }
+                        // BACK (-Z)
+                        if (this.getVoxel(wx, y, wz - 1) === 0) {
+                            pushFace(positions, normals, uvs, wx, y, wz, 'back', type);
+                        }
+                        // RIGHT (+X)
+                        if (this.getVoxel(wx + 1, y, wz) === 0) {
+                            pushFace(positions, normals, uvs, wx, y, wz, 'right', type);
+                        }
+                        // LEFT (-X)
+                        if (this.getVoxel(wx - 1, y, wz) === 0) {
+                            pushFace(positions, normals, uvs, wx, y, wz, 'left', type);
+                        }
+                    }
+                }
+            }
+
+            function pushFace(posArr, normArr, uvArr, x, y, z, face, type) {
+                // Vertices setup
+                const X = x + 1, Y = y + 1, Z = z + 1;
+                let verts = [];
+                let norms = [];
+                
+                // Standard cube vertices
+                if (face === 'top') {
+                    verts = [x,Y,z, X,Y,z, x,Y,Z,  x,Y,Z, X,Y,z, X,Y,Z];
+                    norms = [0,1,0, 0,1,0, 0,1,0,  0,1,0, 0,1,0, 0,1,0];
+                } else if (face === 'bottom') {
+                    verts = [x,y,Z, X,y,Z, x,y,z,  x,y,z, X,y,Z, X,y,z];
+                    norms = [0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0];
+                } else if (face === 'front') { // +Z
+                    verts = [x,y,Z, X,y,Z, x,Y,Z,  x,Y,Z, X,y,Z, X,Y,Z];
+                    norms = [0,0,1, 0,0,1, 0,0,1, 0,0,1, 0,0,1, 0,0,1];
+                } else if (face === 'back') { // -Z
+                    verts = [X,y,z, x,y,z, X,Y,z,  X,Y,z, x,y,z, x,Y,z];
+                    norms = [0,0,-1, 0,0,-1, 0,0,-1, 0,0,-1, 0,0,-1, 0,0,-1];
+                } else if (face === 'right') { // +X
+                    verts = [X,y,Z, X,y,z, X,Y,Z,  X,Y,Z, X,y,z, X,Y,z];
+                    norms = [1,0,0, 1,0,0, 1,0,0, 1,0,0, 1,0,0, 1,0,0];
+                } else if (face === 'left') { // -X
+                    verts = [x,y,z, x,y,Z, x,Y,z,  x,Y,z, x,y,Z, x,Y,Z];
+                    norms = [-1,0,0, -1,0,0, -1,0,0, -1,0,0, -1,0,0, -1,0,0];
+                }
+
+                posArr.push(...verts);
+                normArr.push(...norms);
+
+                // UVs
+                const [uMin, vMin, uMax, vMax] = getUV(type, face);
+                // 2 triangles, 6 vertices. 
+                // Triangle 1: 0, 1, 2. Triangle 2: 3, 4, 5. (3==2, 4==1)
+                // Standard quad map: (0,0), (1,0), (0,1), (0,1), (1,0), (1,1)
+                // mapped to ranges
+                uvArr.push(
+                    uMin, vMin,  uMax, vMin,  uMin, vMax,
+                    uMin, vMax,  uMax, vMin,  uMax, vMax
+                );
+            }
+
+            if (positions.length === 0) return;
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+            geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            geometry.computeBoundingSphere(); // Important for frustum culling
+
+            chunk.mesh = new THREE.Mesh(geometry, this.material);
+            this.scene.add(chunk.mesh);
+        }
+    }
+
+    class Physics {
+        constructor(world, camera) {
+            this.world = world;
+            this.camera = camera;
+            this.velocity = new THREE.Vector3();
+            this.position = new THREE.Vector3(0, 40, 0);
+            this.onGround = false;
+            
+            // AABB
+            this.width = CONFIG.PLAYER_RADIUS;
+            this.height = CONFIG.PLAYER_HEIGHT;
+        }
+
+        update(dt, input) {
+            // Apply Gravity
+            this.velocity.y -= CONFIG.GRAVITY * dt;
+
+            // Apply Input Speed (Walking)
+            // Camera direction logic
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+            forward.y = 0; forward.normalize();
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+            right.y = 0; right.normalize();
+
+            const moveDir = new THREE.Vector3();
+            if (input.forward) moveDir.add(forward);
+            if (input.backward) moveDir.sub(forward);
+            if (input.right) moveDir.add(right);
+            if (input.left) moveDir.sub(right);
+            
+            // Joystick override
+            if (Math.abs(input.joyX) > 0.01 || Math.abs(input.joyY) > 0.01) {
+                 moveDir.set(0,0,0);
+                 moveDir.addScaledVector(forward, -input.joyY); // JoyY -1 is forward
+                 moveDir.addScaledVector(right, input.joyX);
+            }
+
+            if (moveDir.length() > 0) moveDir.normalize().multiplyScalar(CONFIG.MOVE_SPEED);
+
+            // X/Z Movement directly affects velocity X/Z for simplicity (no inertia)
+            this.velocity.x = moveDir.x;
+            this.velocity.z = moveDir.z;
+
+            // Jump
+            if (input.jump && this.onGround) {
+                this.velocity.y = CONFIG.JUMP_FORCE;
+                this.onGround = false;
+            }
+
+            // Apply velocity to position with Collision Detection
+            this.handleCollisions(dt);
+            
+            // Update Camera
+            this.camera.position.copy(this.position);
+            this.camera.position.y += 1.6; // Eye level
+        }
+
+        handleCollisions(dt) {
+            // Decompose movement into axes to prevent getting stuck
+            // Y Axis
+            this.position.y += this.velocity.y * dt;
+            if (this.checkCollision()) {
+                // Undo
+                this.position.y -= this.velocity.y * dt;
+                if (this.velocity.y < 0) this.onGround = true;
+                this.velocity.y = 0;
+            } else {
+                this.onGround = false;
+            }
+
+            // X Axis
+            this.position.x += this.velocity.x * dt;
+            if (this.checkCollision()) {
+                this.position.x -= this.velocity.x * dt;
+                this.velocity.x = 0;
+            }
+
+            // Z Axis
+            this.position.z += this.velocity.z * dt;
+            if (this.checkCollision()) {
+                this.position.z -= this.velocity.z * dt;
+                this.velocity.z = 0;
+            }
+        }
+
+        checkCollision() {
+            const x = this.position.x;
+            const y = this.position.y;
+            const z = this.position.z;
+            const w = this.width;
+
+            // Check corners of player AABB
+            // Low: y, High: y+h
+            // Corners: (x-w, z-w), (x+w, z-w), (x-w, z+w), (x+w, z+w)
+            const checkPoints = [
+                [x - w, z - w], [x + w, z - w],
+                [x - w, z + w], [x + w, z + w]
+            ];
+
+            // Check feet, mid, head? Just feet and head for now
+            const yLevels = [y, y + this.height - 0.1]; // slight buffer
+
+            for (let p of checkPoints) {
+                for (let yL of yLevels) {
+                    if (this.world.getVoxel(Math.floor(p[0]), Math.floor(yL), Math.floor(p[1])) !== 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        
+        // 3D DDA Raycast for block selection
+        raycast(range) {
+            let t = 0;
+            const start = new THREE.Vector3().copy(this.camera.position);
+            const dir = new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion);
+            
+            // Init DDA
+            let x = Math.floor(start.x);
+            let y = Math.floor(start.y);
+            let z = Math.floor(start.z);
+            
+            const stepX = Math.sign(dir.x);
+            const stepY = Math.sign(dir.y);
+            const stepZ = Math.sign(dir.z);
+            
+            const tDeltaX = stepX !== 0 ? Math.abs(1 / dir.x) : Infinity;
+            const tDeltaY = stepY !== 0 ? Math.abs(1 / dir.y) : Infinity;
+            const tDeltaZ = stepZ !== 0 ? Math.abs(1 / dir.z) : Infinity;
+            
+            let tMaxX = stepX > 0 ? (x + 1 - start.x) * tDeltaX : (start.x - x) * tDeltaX;
+            let tMaxY = stepY > 0 ? (y + 1 - start.y) * tDeltaY : (start.y - y) * tDeltaY;
+            let tMaxZ = stepZ > 0 ? (z + 1 - start.z) * tDeltaZ : (start.z - z) * tDeltaZ;
+
+            let face = null; // {x, y, z} normal
+
+            // Max range check
+            while (t < range) {
+                // Walk
+                if (tMaxX < tMaxY) {
+                    if (tMaxX < tMaxZ) {
+                        x += stepX; t = tMaxX; tMaxX += tDeltaX;
+                        face = {x: -stepX, y: 0, z: 0};
+                    } else {
+                        z += stepZ; t = tMaxZ; tMaxZ += tDeltaZ;
+                        face = {x: 0, y: 0, z: -stepZ};
+                    }
+                } else {
+                    if (tMaxY < tMaxZ) {
+                        y += stepY; t = tMaxY; tMaxY += tDeltaY;
+                        face = {x: 0, y: -stepY, z: 0};
+                    } else {
+                        z += stepZ; t = tMaxZ; tMaxZ += tDeltaZ;
+                        face = {x: 0, y: 0, z: -stepZ};
+                    }
+                }
+                
+                if (t > range) return null;
+
+                const block = this.world.getVoxel(x, y, z);
+                if (block !== BLOCKS.AIR) {
+                    return {
+                        x: x, y: y, z: z,
+                        face: face,
+                        dist: t
+                    };
+                }
+            }
+            return null;
+        }
+    }
+
+    // ==========================================
+    // MAIN GAME LOOP
+    // ==========================================
+
+    const canvas = document.getElementById('gameCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    scene.fog = new THREE.Fog(0x87CEEB, 20, 60);
+
+    const camera = new THREE.PerspectiveCamera(CONFIG.FOV, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+    dirLight.position.set(50, 100, 50);
+    scene.add(dirLight);
+
+    // Initialization
+    const voxelWorld = new VoxelWorld(scene);
+    const player = new Physics(voxelWorld, camera);
+
+    // Selection Highlight
+    const highlightGeo = new THREE.BoxGeometry(1.01, 1.01, 1.01);
+    const highlightMat = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
+    const highlightEdges = new THREE.EdgesGeometry(highlightGeo);
+    const highlightMesh = new THREE.LineSegments(highlightEdges, highlightMat);
+    scene.add(highlightMesh);
+    highlightMesh.visible = false;
+
+    // Input State
+    const input = {
+        forward: false, backward: false, left: false, right: false, jump: false,
+        joyX: 0, joyY: 0,
+        pitch: 0, yaw: 0
+    };
+    let selectedBlockId = 2; // Default Grass
+
+    // Setup Desktop Inputs
+    document.addEventListener('keydown', (e) => {
+        switch(e.code) {
+            case 'KeyW': input.forward = true; break;
+            case 'KeyS': input.backward = true; break;
+            case 'KeyA': input.left = true; break;
+            case 'KeyD': input.right = true; break;
+            case 'Space': input.jump = true; break;
+            case 'Digit1': selectedBlockId = 1; updateUISelection(1); break;
+            case 'Digit2': selectedBlockId = 2; updateUISelection(2); break;
+            case 'Digit3': selectedBlockId = 3; updateUISelection(3); break;
+        }
+    });
+    document.addEventListener('keyup', (e) => {
+        switch(e.code) {
+            case 'KeyW': input.forward = false; break;
+            case 'KeyS': input.backward = false; break;
+            case 'KeyA': input.left = false; break;
+            case 'KeyD': input.right = false; break;
+            case 'Space': input.jump = false; break;
+        }
+    });
+
+    // Mouse Look
+    document.addEventListener('mousemove', (e) => {
+        if (document.pointerLockElement === canvas) {
+            const sensitivity = 0.002;
+            input.yaw -= e.movementX * sensitivity;
+            input.pitch -= e.movementY * sensitivity;
+            input.pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, input.pitch));
+            
+            const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+            euler.x = input.pitch;
+            euler.y = input.yaw;
+            camera.quaternion.setFromEuler(euler);
+        }
+    });
+
+    // Mouse Click Interact
+    document.addEventListener('mousedown', (e) => {
+        if (document.pointerLockElement !== canvas) return;
+        handleInteraction(e.button === 2 ? 'place' : 'break');
+    });
+
+    // Prevent Context Menu
+    document.addEventListener('contextmenu', e => e.preventDefault());
+
+    // ==========================================
+    // MOBILE TOUCH CONTROLS
+    // ==========================================
+    const joystickZone = document.getElementById('joystick-zone');
+    const joystickKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+    let joyCenterX = 0;
+    let joyCenterY = 0;
+
+    joystickZone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const touch = e.changedTouches[0];
+        joyTouchId = touch.identifier;
+        const rect = joystickZone.getBoundingClientRect();
+        joyCenterX = rect.left + rect.width / 2;
+        joyCenterY = rect.top + rect.height / 2;
+        updateJoystick(touch.clientX, touch.clientY);
+    }, {passive: false});
+
+    joystickZone.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (let i=0; i<e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === joyTouchId) {
+                updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+            }
+        }
+    }, {passive: false});
+
+    const endJoystick = (e) => {
+        e.preventDefault();
+        for (let i=0; i<e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === joyTouchId) {
+                joyTouchId = null;
+                input.joyX = 0;
+                input.joyY = 0;
+                joystickKnob.style.transform = `translate(-50%, -50%)`;
+            }
+        }
+    };
+    joystickZone.addEventListener('touchend', endJoystick);
+    joystickZone.addEventListener('touchcancel', endJoystick);
+
+    function updateJoystick(x, y) {
+        const maxDist = 50; // pixels radius
+        let dx = x - joyCenterX;
+        let dy = y - joyCenterY;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        if (dist > maxDist) {
+            const ratio = maxDist / dist;
+            dx *= ratio;
+            dy *= ratio;
+        }
+        
+        // Update visual
+        joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        
+        // Update Input (-1 to 1)
+        input.joyX = dx / maxDist;
+        input.joyY = dy / maxDist;
+    }
+
+    // Touch Look
+    const lookZone = document.getElementById('look-zone');
+    let lastLookX = 0;
+    let lastLookY = 0;
+
+    lookZone.addEventListener('touchstart', (e) => {
+        lastLookX = e.changedTouches[0].clientX;
+        lastLookY = e.changedTouches[0].clientY;
+    }, {passive: false});
+
+    lookZone.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - lastLookX;
+        const dy = touch.clientY - lastLookY;
+        
+        const sensitivity = 0.005;
+        input.yaw -= dx * sensitivity;
+        input.pitch -= dy * sensitivity;
+        input.pitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, input.pitch));
+        
+        const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+        euler.x = input.pitch;
+        euler.y = input.yaw;
+        camera.quaternion.setFromEuler(euler);
+        
+        lastLookX = touch.clientX;
+        lastLookY = touch.clientY;
+    }, {passive: false});
+
+    // Touch Buttons
+    document.getElementById('btn-jump').addEventListener('touchstart', (e) => { e.preventDefault(); input.jump = true; });
+    document.getElementById('btn-jump').addEventListener('touchend', (e) => { e.preventDefault(); input.jump = false; });
+    document.getElementById('btn-break').addEventListener('touchstart', (e) => { e.preventDefault(); handleInteraction('break'); });
+    document.getElementById('btn-place').addEventListener('touchstart', (e) => { e.preventDefault(); handleInteraction('place'); });
+
+    // UI Helpers
+    const blockOptions = document.querySelectorAll('.block-option');
+    blockOptions.forEach(opt => {
+        opt.addEventListener('touchstart', (e) => {
+            selectedBlockId = parseInt(opt.dataset.id);
+            updateUISelection(selectedBlockId);
+            e.stopPropagation();
+        });
+        opt.addEventListener('mousedown', (e) => {
+            selectedBlockId = parseInt(opt.dataset.id);
+            updateUISelection(selectedBlockId);
+            e.stopPropagation();
+        });
+    });
+
+    function updateUISelection(id) {
+        blockOptions.forEach(opt => opt.classList.remove('selected'));
+        document.querySelector(`.block-option[data-id="${id}"]`).classList.add('selected');
+    }
+    updateUISelection(2); // Init
+
+    // ==========================================
+    // GAME LOGIC
+    // ==========================================
+
+    function handleInteraction(action) {
+        const hit = player.raycast(CONFIG.REACH_DISTANCE);
+        if (!hit) return;
+
+        if (action === 'break') {
+            voxelWorld.setVoxel(hit.x, hit.y, hit.z, BLOCKS.AIR);
+        } else if (action === 'place') {
+            const nx = hit.x + hit.face.x;
+            const ny = hit.y + hit.face.y;
+            const nz = hit.z + hit.face.z;
+            
+            // Don't place inside player
+            const playerBox = new THREE.Box3();
+            const pPos = player.position;
+            playerBox.setFromCenterAndSize(
+                new THREE.Vector3(pPos.x, pPos.y + CONFIG.PLAYER_HEIGHT/2, pPos.z), 
+                new THREE.Vector3(CONFIG.PLAYER_RADIUS*2, CONFIG.PLAYER_HEIGHT, CONFIG.PLAYER_RADIUS*2)
+            );
+            const blockBox = new THREE.Box3(
+                new THREE.Vector3(nx, ny, nz),
+                new THREE.Vector3(nx+1, ny+1, nz+1)
+            );
+            
+            if (!playerBox.intersectsBox(blockBox)) {
+                voxelWorld.setVoxel(nx, ny, nz, selectedBlockId);
+            }
+        }
+    }
+
+    // Start Game
+    const startScreen = document.getElementById('start-screen');
+    const uiLayer = document.getElementById('ui-layer');
+    let isGameRunning = false;
+
+    document.getElementById('start-btn').addEventListener('click', async () => {
+        startScreen.style.display = 'none';
+        uiLayer.style.display = 'block';
+        
+        // Detect mobile vs desktop
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        
+        if (!isMobile) {
+            // Desktop: Lock pointer
+            canvas.requestPointerLock = canvas.requestPointerLock || canvas.mozRequestPointerLock;
+            canvas.requestPointerLock();
+        }
+        
+        // Initial Spawn height calculation
+        let spawnY = 32;
+        for(let y=31; y>0; y--) {
+            if(voxelWorld.getVoxel(0, y, 0) !== BLOCKS.AIR) {
+                spawnY = y + 2;
+                break;
+            }
+        }
+        player.position.set(0, spawnY, 0);
+
+        isGameRunning = true;
+        animate();
+    });
+
+    // Stats
+    const fpsCounter = document.getElementById('fps-counter');
+    const chunkCounter = document.getElementById('chunk-counter');
+    const posCounter = document.getElementById('pos-counter');
+    let lastTime = performance.now();
+    let frames = 0;
+    let lastFpsTime = 0;
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if (!isGameRunning) return;
+
+        const time = performance.now();
+        const dt = Math.min((time - lastTime) / 1000, 0.1); // Cap dt
+        lastTime = time;
+
+        // Physics
+        player.update(dt, input);
+        
+        // World Generation
+        voxelWorld.updateChunks(player.position);
+
+        // Highlight
+        const hit = player.raycast(CONFIG.REACH_DISTANCE);
+        if (hit) {
+            highlightMesh.visible = true;
+            highlightMesh.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+        } else {
+            highlightMesh.visible = false;
+        }
+
+        renderer.render(scene, camera);
+
+        // Debug Stats
+        frames++;
+        if (time > lastFpsTime + 1000) {
+            fpsCounter.innerText = frames;
+            chunkCounter.innerText = voxelWorld.chunks.size;
+            posCounter.innerText = `${Math.floor(player.position.x)},${Math.floor(player.position.y)},${Math.floor(player.position.z)}`;
+            frames = 0;
+            lastFpsTime = time;
+        }
+    }
+
+    // Resize Handle
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+} // End window.onload
+</script>
+</body>
+</html>
+<!-- END OF FILE -->
